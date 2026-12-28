@@ -299,7 +299,7 @@ try {
         'reservation_notice' => 'Las reservas quedan sujetas a confirmación por teléfono o WhatsApp.',
         'whatsapp_greeting' => '¡Hola Cafetería Aroma! Quisiera hacer una consulta.',
     ];
-    $stmtSetting = $pdo->prepare('INSERT INTO settings (key, value) VALUES (:key, :value)');
+    $stmtSetting = $pdo->prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (:key, :value)');
     foreach ($settings as $key => $value) {
         $stmtSetting->execute(['key' => $key, 'value' => $value]);
     }

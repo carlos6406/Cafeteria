@@ -1,0 +1,13 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Servir directamente archivos y carpetas existentes (CSS, JS, imágenes, videos)
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # Redirigir el resto de rutas al front controller
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>

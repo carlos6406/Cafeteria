@@ -1,6 +1,10 @@
-
 .env
 .git
 node_modules
 database/*.sqlite
+database/*.sqlite-*
 database/*.db
+storage/*.log
+storage/*.txt
+storage/cookies*
+storage/test.*

@@ -8,8 +8,10 @@
 /database/db.sqlite-*
 /database/*.sqlite
 
-# Archivos subidos por el usuario
+# Archivos subidos por el usuario (conservar imágenes semilla del catálogo)
 /public/assets/uploads/*
+!/public/assets/uploads/seed/
+!/public/assets/uploads/seed/**
 !/public/assets/uploads/**/.gitkeep
 
 # Temporales
