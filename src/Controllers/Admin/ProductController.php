@@ -13,29 +13,67 @@ final class ProductController
     public function index(): void
     {
         Auth::require();
-        Database::ensureProductColumns();
+        Database::ensureSchema();
+
+        $search = trim((string) ($_GET['q'] ?? ''));
+        $categoryId = (int) ($_GET['category_id'] ?? 0);
+        $sort = trim((string) ($_GET['sort'] ?? 'orden'));
+
+        $where = ['1=1'];
+        $params = [];
+
+        if ($search !== '') {
+            $where[] = '(p.name LIKE :q OR COALESCE(p.description, "") LIKE :q)';
+            $params['q'] = '%' . $search . '%';
+        }
+        if ($categoryId > 0) {
+            $where[] = 'p.category_id = :cat';
+            $params['cat'] = $categoryId;
+        }
+
+        $orderSql = match ($sort) {
+            'nombre'      => 'p.name ASC',
+            'precio_asc'  => 'p.price ASC',
+            'precio_desc' => 'p.price DESC',
+            'recientes'   => 'p.id DESC',
+            default       => 'p.sort ASC, p.id DESC',
+        };
+
+        $whereSql = implode(' AND ', $where);
         $products = Database::all(
-            'SELECT p.*, (SELECT COUNT(*) FROM product_images pi WHERE pi.product_id = p.id) AS images_count,
-                    (SELECT path FROM product_images pi WHERE pi.product_id = p.id ORDER BY sort ASC, id ASC LIMIT 1) AS image
-             FROM products p ORDER BY p.id DESC'
+            "SELECT p.*, c.name AS category_name,
+                    (SELECT COUNT(*) FROM product_images pi WHERE pi.product_id = p.id) AS images_count,
+                    (SELECT path FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort ASC, pi.id ASC LIMIT 1) AS image
+             FROM products p
+             LEFT JOIN categories c ON c.id = p.category_id
+             WHERE $whereSql
+             ORDER BY $orderSql",
+            $params
         );
 
+        $categories = Database::all('SELECT id, name FROM categories ORDER BY sort ASC, name ASC');
+
         view('admin/products/index', [
-            'pageTitle' => 'Productos',
+            'pageTitle' => 'Productos y menú',
             'products' => $products,
+            'categories' => $categories,
+            'search' => $search,
+            'categoryId' => $categoryId,
+            'sort' => $sort,
         ], 'admin');
     }
 
     public function create(): void
     {
         Auth::require();
-        Database::ensureProductColumns();
-        $categories = Database::all("SELECT DISTINCT TRIM(category) AS name FROM products WHERE TRIM(COALESCE(category, '')) != '' ORDER BY name ASC");
+        Database::ensureSchema();
+        $categories = Database::all('SELECT id, name FROM categories ORDER BY sort ASC, name ASC');
+
         view('admin/products/form', [
             'pageTitle' => 'Nuevo producto',
             'product' => null,
             'images' => [],
-            'categories' => array_column($categories, 'name'),
+            'categories' => $categories,
             'action' => '/admin/products',
         ], 'admin');
     }
@@ -44,35 +82,54 @@ final class ProductController
     {
         Auth::require();
         csrf_verify();
-        Database::ensureProductColumns();
+        Database::ensureSchema();
 
-        $title = trim((string) ($_POST['title'] ?? ''));
-        if ($title === '') {
-            flash('error', 'El título del producto es obligatorio.');
+        $name = trim((string) ($_POST['name'] ?? ''));
+        $price = $this->price($_POST['price'] ?? '');
+        if ($name === '') {
+            flash('error', 'El nombre del producto es obligatorio.');
+            redirect('/admin/products/create');
+        }
+        if ($price === null) {
+            flash('error', 'Ingresa un precio válido mayor o igual a 0.');
             redirect('/admin/products/create');
         }
 
+        $categoryId = (int) ($_POST['category_id'] ?? 0) ?: null;
+        $stockQty = trim((string) ($_POST['stock_qty'] ?? '')) === '' ? null : max(0, (int) $_POST['stock_qty']);
+        $prepTime = trim((string) ($_POST['prep_time_minutes'] ?? '')) === '' ? null : max(1, (int) $_POST['prep_time_minutes']);
+        $inStock = isset($_POST['in_stock']) ? 1 : 0;
+        if ($stockQty !== null && $stockQty === 0) {
+            $inStock = 0;
+        }
+
         Database::execute(
-            'INSERT INTO products (title, category, price, description, in_stock, active) VALUES (:title, :category, :price, :description, :in_stock, :active)',
+            'INSERT INTO products (category_id, name, slug, description, price, featured, in_stock, stock_qty, low_stock_threshold, prep_time_minutes, active, sort)
+             VALUES (:cat_id, :name, :slug, :description, :price, :featured, :in_stock, :stock_qty, :threshold, :prep, :active, :sort)',
             [
-                'title' => $title,
-                'category' => trim((string) ($_POST['category'] ?? '')),
-                'price' => $this->price($_POST['price'] ?? ''),
+                'cat_id' => $categoryId,
+                'name' => $name,
+                'slug' => $this->uniqueSlug(slugify($name)),
                 'description' => trim((string) ($_POST['description'] ?? '')),
-                'in_stock' => isset($_POST['in_stock']) ? 1 : 0,
+                'price' => $price,
+                'featured' => isset($_POST['featured']) ? 1 : 0,
+                'in_stock' => $inStock,
+                'stock_qty' => $stockQty,
+                'threshold' => max(1, (int) ($_POST['low_stock_threshold'] ?? 5)),
+                'prep' => $prepTime,
                 'active' => isset($_POST['active']) ? 1 : 0,
+                'sort' => (int) ($_POST['sort'] ?? 0),
             ]
         );
         $productId = Database::lastId();
 
         try {
             $paths = Upload::storeMany('images', 'products', 'image');
+            $this->saveImages($productId, $paths);
         } catch (\RuntimeException $e) {
-            flash('error', $e->getMessage());
+            flash('error', 'Producto creado, pero hubo un error con la imagen: ' . $e->getMessage());
             redirect('/admin/products/' . $productId . '/edit');
         }
-
-        $this->saveImages($productId, $paths);
 
         flash('success', 'Producto creado correctamente.');
         redirect('/admin/products');
@@ -81,21 +138,21 @@ final class ProductController
     public function edit(string $id): void
     {
         Auth::require();
-        Database::ensureProductColumns();
+        Database::ensureSchema();
         $product = Database::first('SELECT * FROM products WHERE id = :id', ['id' => (int) $id]);
         if ($product === null) {
             flash('error', 'Producto no encontrado.');
             redirect('/admin/products');
         }
 
-        $images = Database::all('SELECT * FROM product_images WHERE product_id = :id ORDER BY sort ASC, id ASC', ['id' => (int) $id]);
-        $categories = Database::all("SELECT DISTINCT TRIM(category) AS name FROM products WHERE TRIM(COALESCE(category, '')) != '' ORDER BY name ASC");
+        $images = Database::all('SELECT * FROM product_images WHERE product_id = :id ORDER BY is_primary DESC, sort ASC, id ASC', ['id' => (int) $id]);
+        $categories = Database::all('SELECT id, name FROM categories ORDER BY sort ASC, name ASC');
 
         view('admin/products/form', [
             'pageTitle' => 'Editar producto',
             'product' => $product,
             'images' => $images,
-            'categories' => array_column($categories, 'name'),
+            'categories' => $categories,
             'action' => '/admin/products/' . (int) $id,
         ], 'admin');
     }
@@ -104,7 +161,7 @@ final class ProductController
     {
         Auth::require();
         csrf_verify();
-        Database::ensureProductColumns();
+        Database::ensureSchema();
 
         $product = Database::first('SELECT * FROM products WHERE id = :id', ['id' => (int) $id]);
         if ($product === null) {
@@ -112,21 +169,40 @@ final class ProductController
             redirect('/admin/products');
         }
 
-        $title = trim((string) ($_POST['title'] ?? ''));
-        if ($title === '') {
-            flash('error', 'El título del producto es obligatorio.');
+        $name = trim((string) ($_POST['name'] ?? ''));
+        $price = $this->price($_POST['price'] ?? '');
+        if ($name === '' || $price === null) {
+            flash('error', 'Nombre y precio válido son obligatorios.');
             redirect('/admin/products/' . (int) $id . '/edit');
         }
 
+        $categoryId = (int) ($_POST['category_id'] ?? 0) ?: null;
+        $stockQty = trim((string) ($_POST['stock_qty'] ?? '')) === '' ? null : max(0, (int) $_POST['stock_qty']);
+        $prepTime = trim((string) ($_POST['prep_time_minutes'] ?? '')) === '' ? null : max(1, (int) $_POST['prep_time_minutes']);
+        $inStock = isset($_POST['in_stock']) ? 1 : 0;
+        if ($stockQty !== null && $stockQty === 0) {
+            $inStock = 0;
+        }
+
         Database::execute(
-            'UPDATE products SET title = :title, category = :category, price = :price, description = :description, in_stock = :in_stock, active = :active WHERE id = :id',
+            'UPDATE products
+             SET category_id = :cat_id, name = :name, slug = :slug, description = :description, price = :price,
+                 featured = :featured, in_stock = :in_stock, stock_qty = :stock_qty, low_stock_threshold = :threshold,
+                 prep_time_minutes = :prep, active = :active, sort = :sort, updated_at = datetime("now", "localtime")
+             WHERE id = :id',
             [
-                'title' => $title,
-                'category' => trim((string) ($_POST['category'] ?? '')),
-                'price' => $this->price($_POST['price'] ?? ''),
+                'cat_id' => $categoryId,
+                'name' => $name,
+                'slug' => $this->uniqueSlug(slugify($name), (int) $id),
                 'description' => trim((string) ($_POST['description'] ?? '')),
-                'in_stock' => isset($_POST['in_stock']) ? 1 : 0,
+                'price' => $price,
+                'featured' => isset($_POST['featured']) ? 1 : 0,
+                'in_stock' => $inStock,
+                'stock_qty' => $stockQty,
+                'threshold' => max(1, (int) ($_POST['low_stock_threshold'] ?? 5)),
+                'prep' => $prepTime,
                 'active' => isset($_POST['active']) ? 1 : 0,
+                'sort' => (int) ($_POST['sort'] ?? 0),
                 'id' => (int) $id,
             ]
         );
@@ -136,9 +212,92 @@ final class ProductController
             $this->saveImages((int) $id, $paths);
         } catch (\RuntimeException $e) {
             flash('error', $e->getMessage());
+            redirect('/admin/products/' . (int) $id . '/edit');
         }
 
         flash('success', 'Producto actualizado correctamente.');
+        redirect('/admin/products/' . (int) $id . '/edit');
+    }
+
+    public function toggleActive(string $id): void
+    {
+        Auth::require();
+        csrf_verify();
+        $row = Database::first('SELECT active FROM products WHERE id = :id', ['id' => (int) $id]);
+        if ($row) {
+            $next = (int) $row['active'] === 1 ? 0 : 1;
+            Database::execute('UPDATE products SET active = :v, updated_at = datetime("now", "localtime") WHERE id = :id', ['v' => $next, 'id' => (int) $id]);
+            flash('success', $next ? 'Producto activado en el menú.' : 'Producto desactivado del menú.');
+        }
+        redirect('/admin/products');
+    }
+
+    public function toggleStock(string $id): void
+    {
+        Auth::require();
+        csrf_verify();
+        $row = Database::first('SELECT in_stock FROM products WHERE id = :id', ['id' => (int) $id]);
+        if ($row) {
+            $next = (int) $row['in_stock'] === 1 ? 0 : 1;
+            Database::execute('UPDATE products SET in_stock = :v, updated_at = datetime("now", "localtime") WHERE id = :id', ['v' => $next, 'id' => (int) $id]);
+            flash('success', $next ? 'Producto marcado como disponible.' : 'Producto marcado como agotado.');
+        }
+        redirect('/admin/products');
+    }
+
+    public function toggleFeatured(string $id): void
+    {
+        Auth::require();
+        csrf_verify();
+        $row = Database::first('SELECT featured FROM products WHERE id = :id', ['id' => (int) $id]);
+        if ($row) {
+            $next = (int) $row['featured'] === 1 ? 0 : 1;
+            Database::execute('UPDATE products SET featured = :v, updated_at = datetime("now", "localtime") WHERE id = :id', ['v' => $next, 'id' => (int) $id]);
+            flash('success', $next ? 'Producto marcado como destacado.' : 'Producto quitado de destacados.');
+        }
+        redirect('/admin/products');
+    }
+
+    public function updateSort(string $id): void
+    {
+        Auth::require();
+        csrf_verify();
+        $sort = max(0, (int) ($_POST['sort'] ?? 0));
+        Database::execute('UPDATE products SET sort = :sort, updated_at = datetime("now", "localtime") WHERE id = :id', ['sort' => $sort, 'id' => (int) $id]);
+        flash('success', 'Orden del producto actualizado.');
+        redirect('/admin/products');
+    }
+
+    public function setPrimaryImage(string $id, string $imageId): void
+    {
+        Auth::require();
+        csrf_verify();
+        Database::execute('UPDATE product_images SET is_primary = 0 WHERE product_id = :pid', ['pid' => (int) $id]);
+        Database::execute('UPDATE product_images SET is_primary = 1 WHERE id = :img AND product_id = :pid', ['img' => (int) $imageId, 'pid' => (int) $id]);
+        flash('success', 'Imagen principal actualizada.');
+        redirect('/admin/products/' . (int) $id . '/edit');
+    }
+
+    public function destroyImage(string $id, string $imageId): void
+    {
+        Auth::require();
+        csrf_verify();
+        $image = Database::first(
+            'SELECT * FROM product_images WHERE id = :image AND product_id = :product',
+            ['image' => (int) $imageId, 'product' => (int) $id]
+        );
+        if ($image !== null) {
+            Upload::delete((string) $image['path']);
+            Database::execute('DELETE FROM product_images WHERE id = :id', ['id' => (int) $imageId]);
+            // Asegura una nueva imagen principal si se borró la actual.
+            if ((int) $image['is_primary'] === 1) {
+                $next = Database::first('SELECT id FROM product_images WHERE product_id = :pid ORDER BY sort ASC, id ASC LIMIT 1', ['pid' => (int) $id]);
+                if ($next) {
+                    Database::execute('UPDATE product_images SET is_primary = 1 WHERE id = :id', ['id' => (int) $next['id']]);
+                }
+            }
+            flash('success', 'Imagen eliminada.');
+        }
         redirect('/admin/products/' . (int) $id . '/edit');
     }
 
@@ -147,33 +306,15 @@ final class ProductController
         Auth::require();
         csrf_verify();
 
-        $images = Database::all('SELECT * FROM product_images WHERE product_id = :id', ['id' => (int) $id]);
+        $images = Database::all('SELECT path FROM product_images WHERE product_id = :id', ['id' => (int) $id]);
         foreach ($images as $img) {
-            Upload::delete($img['path']);
+            Upload::delete((string) $img['path']);
         }
 
+        // Los pedidos históricos conservan product_name y unit_price (ON DELETE SET NULL).
         Database::execute('DELETE FROM products WHERE id = :id', ['id' => (int) $id]);
-        flash('success', 'Producto eliminado.');
+        flash('success', 'Producto eliminado del catálogo.');
         redirect('/admin/products');
-    }
-
-    public function destroyImage(string $id, string $imageId): void
-    {
-        Auth::require();
-        csrf_verify();
-
-        $image = Database::first(
-            'SELECT * FROM product_images WHERE id = :image AND product_id = :product',
-            ['image' => (int) $imageId, 'product' => (int) $id]
-        );
-
-        if ($image !== null) {
-            Upload::delete($image['path']);
-            Database::execute('DELETE FROM product_images WHERE id = :id', ['id' => (int) $imageId]);
-            flash('success', 'Imagen eliminada.');
-        }
-
-        redirect('/admin/products/' . (int) $id . '/edit');
     }
 
     private function saveImages(int $productId, array $paths): void
@@ -181,27 +322,40 @@ final class ProductController
         if (empty($paths)) {
             return;
         }
-        $sort = (int) Database::connection()
-            ->query('SELECT COALESCE(MAX(sort), -1) + 1 FROM product_images WHERE product_id = ' . $productId)
-            ->fetchColumn();
+        $hasPrimary = (int) Database::first('SELECT COUNT(*) AS c FROM product_images WHERE product_id = :pid AND is_primary = 1', ['pid' => $productId])['c'] > 0;
+        $sort = (int) Database::first('SELECT COALESCE(MAX(sort), -1) + 1 AS s FROM product_images WHERE product_id = :pid', ['pid' => $productId])['s'];
 
-        foreach ($paths as $path) {
+        foreach ($paths as $idx => $path) {
+            $isPrimary = (!$hasPrimary && $idx === 0) ? 1 : 0;
             Database::execute(
-                'INSERT INTO product_images (product_id, path, sort) VALUES (:product, :path, :sort)',
-                ['product' => $productId, 'path' => $path, 'sort' => $sort++]
+                'INSERT INTO product_images (product_id, path, is_primary, sort) VALUES (:product, :path, :primary, :sort)',
+                ['product' => $productId, 'path' => $path, 'primary' => $isPrimary, 'sort' => $sort++]
             );
         }
     }
 
     private function price(mixed $value): ?float
     {
-        $value = trim((string) $value);
-        if ($value === '') {
+        $raw = str_replace(',', '.', trim((string) $value));
+        if ($raw === '' || !is_numeric($raw)) {
             return null;
         }
-        $clean = preg_replace('/[^0-9.,]/', '', $value) ?? '';
-        $clean = str_replace(',', '.', $clean);
-        $number = (float) $clean;
-        return $number > 0 ? $number : null;
+        $num = round((float) $raw, 2);
+        return $num >= 0 ? $num : null;
+    }
+
+    private function uniqueSlug(string $base, ?int $excludeId = null): string
+    {
+        $slug = $base;
+        $i = 2;
+        while (true) {
+            $row = $excludeId
+                ? Database::first('SELECT id FROM products WHERE slug = :slug AND id != :id', ['slug' => $slug, 'id' => $excludeId])
+                : Database::first('SELECT id FROM products WHERE slug = :slug', ['slug' => $slug]);
+            if ($row === null) {
+                return $slug;
+            }
+            $slug = $base . '-' . $i++;
+        }
     }
 }

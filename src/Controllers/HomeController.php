@@ -13,52 +13,61 @@ final class HomeController
         Database::ensureSchema();
 
         $hero = Database::first(
-            'SELECT * FROM banners WHERE kind = :kind AND active = 1 ORDER BY sort ASC, id ASC LIMIT 1',
-            ['kind' => 'hero']
+            "SELECT * FROM banners WHERE kind = 'hero' AND active = 1 ORDER BY sort ASC, id ASC LIMIT 1"
+        );
+        $aboutBanner = Database::first(
+            "SELECT * FROM banners WHERE kind = 'about' AND active = 1 ORDER BY sort ASC, id ASC LIMIT 1"
         );
 
-        $cafe = Database::first(
-            'SELECT * FROM banners WHERE kind = :kind AND active = 1 ORDER BY sort ASC, id ASC LIMIT 1',
-            ['kind' => 'cafe']
+        $categories = Database::all(
+            'SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id AND p.active = 1) AS products_count
+             FROM categories c
+             WHERE c.active = 1
+             ORDER BY c.sort ASC, c.name ASC'
         );
 
-        $benefits = Database::all('SELECT * FROM benefits WHERE active = 1 ORDER BY sort ASC, id ASC');
-        $courses = Database::all('SELECT * FROM courses WHERE active = 1 ORDER BY id DESC');
-        $products = Database::all(
-            'SELECT p.*, (SELECT path FROM product_images pi WHERE pi.product_id = p.id ORDER BY sort ASC, id ASC LIMIT 1) AS image
-             FROM products p WHERE p.active = 1 ORDER BY p.in_stock DESC, p.id DESC LIMIT 12'
+        $featuredProducts = Database::all(
+            'SELECT p.*, c.name AS category_name, c.slug AS category_slug,
+                    (SELECT path FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort ASC, pi.id ASC LIMIT 1) AS image
+             FROM products p
+             LEFT JOIN categories c ON c.id = p.category_id
+             WHERE p.active = 1 AND p.featured = 1
+             ORDER BY p.in_stock DESC, p.sort ASC, p.id DESC'
         );
 
-        $cafeWhatsapp = whatsapp_link(setting('cafe_whatsapp_message'));
-
-        $sectionDefs = [
-            'hero' => 1,
-            'purpose' => 2,
-            'cafe' => 3,
-            'benefits' => 4,
-            'courses' => 5,
-            'products' => 6,
-            'cta' => 7,
-        ];
-        $sections = [];
-        foreach ($sectionDefs as $key => $defaultOrder) {
-            $active = setting('sec_' . $key . '_active', '1') === '1';
-            $order = (int) setting('sec_' . $key . '_order', (string) $defaultOrder);
-            if ($active) {
-                $sections[] = ['key' => $key, 'order' => $order];
-            }
+        if (empty($featuredProducts)) {
+            $featuredProducts = Database::all(
+                'SELECT p.*, c.name AS category_name, c.slug AS category_slug,
+                        (SELECT path FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort ASC, pi.id ASC LIMIT 1) AS image
+                 FROM products p
+                 LEFT JOIN categories c ON c.id = p.category_id
+                 WHERE p.active = 1
+                 ORDER BY p.in_stock DESC, p.sort ASC, p.id DESC
+                 LIMIT 12'
+            );
         }
-        usort($sections, static fn (array $a, array $b): int => $a['order'] <=> $b['order']);
+
+        $today = date('Y-m-d');
+        $promotions = Database::all(
+            'SELECT * FROM promotions
+             WHERE active = 1
+               AND (starts_at IS NULL OR starts_at = "" OR starts_at <= :today)
+               AND (ends_at IS NULL OR ends_at = "" OR ends_at >= :today)
+             ORDER BY featured DESC, sort ASC, id DESC
+             LIMIT 3',
+            ['today' => $today]
+        );
+
+        $hours = business_hours_all();
 
         view('home', [
+            'pageTitle' => setting('brand_name', config('app.name')) . ' — ' . setting('site_tagline', 'Café de especialidad'),
             'hero' => $hero,
-            'cafe' => $cafe,
-            'benefits' => $benefits,
-            'courses' => $courses,
-            'products' => $products,
-            'sections' => array_column($sections, 'key'),
-            'cafeWhatsapp' => $cafeWhatsapp,
-            'purposeText' => setting('purpose_text'),
+            'aboutBanner' => $aboutBanner,
+            'categories' => $categories,
+            'featuredProducts' => $featuredProducts,
+            'promotions' => $promotions,
+            'hours' => $hours,
         ]);
     }
 }

@@ -1,8 +1,8 @@
 {
-  "name": "mision-yeny-yucra",
-  "version": "1.0.0",
+  "name": "cafeteria-aroma",
+  "version": "2.0.0",
   "private": true,
-  "description": "Sitio web + panel administrativo de Yeny Yucra",
+  "description": "Sistema web y panel administrativo para Cafetería Aroma",
   "scripts": {
     "build:css": "tailwindcss -i ./public/assets/css/input.css -o ./public/assets/css/app.css --minify",
     "watch:css": "tailwindcss -i ./public/assets/css/input.css -o ./public/assets/css/app.css --watch"

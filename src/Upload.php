@@ -7,17 +7,15 @@ namespace App;
 use RuntimeException;
 
 /**
- * Gestión de archivos subidos (imágenes y videos).
+ * Gestión segura de archivos subidos (imágenes y videos).
  */
 final class Upload
 {
+    private const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    private const VIDEO_MIMES = ['video/mp4', 'video/webm', 'video/quicktime'];
+
     /**
      * Procesa un único archivo de $_FILES[$field].
-     *
-     * @param string $field   Nombre del input file.
-     * @param string $subdir  Subcarpeta dentro de uploads (hero, products, etc).
-     * @param string $type    'image' | 'video' | 'any'.
-     * @return string|null    Ruta relativa (ej: products/abc.jpg) o null si no se subió nada.
      */
     public static function store(string $field, string $subdir, string $type = 'image'): ?string
     {
@@ -36,7 +34,7 @@ final class Upload
 
         $maxSize = (int) config('uploads.max_size');
         if ($file['size'] > $maxSize) {
-            throw new RuntimeException('El archivo supera el tamaño máximo permitido.');
+            throw new RuntimeException('El archivo supera el tamaño máximo permitido (12 MB).');
         }
 
         $ext = strtolower(pathinfo((string) $file['name'], PATHINFO_EXTENSION));
@@ -56,8 +54,27 @@ final class Upload
             throw new RuntimeException('Tipo de archivo no permitido: .' . $ext);
         }
 
+        // Validación real de tipo MIME si fileinfo está disponible.
+        if (function_exists('finfo_open') && is_file($file['tmp_name'])) {
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            $mime = $finfo ? (string) finfo_file($finfo, $file['tmp_name']) : '';
+            if ($finfo) {
+                finfo_close($finfo);
+            }
+            $allowedMimes = match ($type) {
+                'image' => self::IMAGE_MIMES,
+                'video' => self::VIDEO_MIMES,
+                'any'   => array_merge(self::IMAGE_MIMES, self::VIDEO_MIMES),
+                default => self::IMAGE_MIMES,
+            };
+            if ($mime !== '' && !in_array($mime, $allowedMimes, true)) {
+                throw new RuntimeException('El contenido del archivo no corresponde a un formato válido (' . $mime . ').');
+            }
+        }
+
+        $safeSubdir = preg_replace('/[^a-zA-Z0-9_\-\/]/', '', trim($subdir, '/')) ?: 'misc';
         $base = (string) config('uploads.dir');
-        $targetDir = $base . '/' . trim($subdir, '/');
+        $targetDir = $base . '/' . $safeSubdir;
         if (!is_dir($targetDir)) {
             mkdir($targetDir, 0775, true);
         }
@@ -69,13 +86,13 @@ final class Upload
             throw new RuntimeException('No se pudo guardar el archivo subido.');
         }
 
-        return trim($subdir, '/') . '/' . $name;
+        return $safeSubdir . '/' . $name;
     }
 
     /**
      * Procesa múltiples archivos de $_FILES[$field] (input multiple).
      *
-     * @return array<int,string> Rutas relativas guardadas.
+     * @return array<int,string>
      */
     public static function storeMany(string $field, string $subdir, string $type = 'image'): array
     {
@@ -92,7 +109,6 @@ final class Upload
                 continue;
             }
 
-            // Reconstruye un $_FILES individual para reutilizar store().
             $_FILES['__single_upload'] = [
                 'name'     => $files['name'][$i],
                 'type'     => $files['type'][$i],
@@ -112,7 +128,7 @@ final class Upload
     }
 
     /**
-     * Elimina un archivo previamente subido (ruta relativa a uploads).
+     * Elimina un archivo previamente subido de forma segura (evita path traversal).
      */
     public static function delete(?string $relative): void
     {
@@ -122,6 +138,10 @@ final class Upload
         $base = realpath((string) config('uploads.dir'));
         $target = realpath((string) config('uploads.dir') . '/' . ltrim($relative, '/'));
         if ($base !== false && $target !== false && str_starts_with($target, $base) && is_file($target)) {
+            // No borrar imágenes semilla compartidas si están en seed/
+            if (str_contains(str_replace('\\', '/', $relative), 'seed/')) {
+                return;
+            }
             @unlink($target);
         }
     }

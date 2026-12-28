@@ -1,6 +1,5 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  darkMode: 'class',
   content: [
     './public/**/*.php',
     './views/**/*.php',
@@ -9,50 +8,51 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        crimson: '#df2531',
-        brand: {
-          50: '#fdf2f3',
-          100: '#fbe5e7',
-          200: '#f5c2c6',
-          300: '#ee999f',
-          400: '#e65f68',
-          500: '#df2531',
-          600: '#b81d27',
-          700: '#911820',
-          800: '#641116',
-          900: '#3a0a0d',
-          950: '#000000',
+        espresso: {
+          50: '#faf6f1',
+          100: '#f3ebe0',
+          200: '#e6d6c3',
+          300: '#d4ba9d',
+          400: '#bd9672',
+          500: '#a3754e',
+          600: '#8a5d3b',
+          700: '#6e472d',
+          800: '#4a2c20',
+          900: '#2d1c15',
+          950: '#1c120d',
         },
-        cream: '#ffffff',
-        sand: '#e5e5e5',
-        gold: {
-          DEFAULT: '#df2531',
-          dark: '#911820',
-          light: '#df2531',
+        caramel: {
+          50: '#fdf7f2',
+          100: '#f9ebdf',
+          200: '#f1d3ba',
+          300: '#e5b48c',
+          400: '#d4905d',
+          500: '#b07142',
+          600: '#935a31',
+          700: '#764526',
+          800: '#5e3721',
+          900: '#4d2d1c',
         },
-        ink: '#000000',
+        cream: '#faf6f1',
+        latte: '#f3ebe0',
+        sand: '#e5d9cb',
+        ink: '#241812',
+        sage: '#3f624d',
+        primary: 'var(--color-primary, #4a2c20)',
+        accent: 'var(--color-accent, #b07142)',
       },
       fontFamily: {
-        display: ['"Plus Jakarta Sans"', '"Open Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        serif: ['"Plus Jakarta Sans"', '"Open Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        sans: ['"Open Sans"', 'ui-sans-serif', 'system-ui', 'Segoe UI', 'sans-serif'],
+        display: ['"Playfair Display"', 'Georgia', 'ui-serif', 'serif'],
+        serif: ['"Playfair Display"', 'Georgia', 'ui-serif', 'serif'],
+        sans: ['"DM Sans"', 'ui-sans-serif', 'system-ui', 'Segoe UI', 'sans-serif'],
       },
       boxShadow: {
-        soft: '0 14px 40px -12px rgba(223, 37, 49, 0.45)',
-        glow: '0 0 0 1px rgba(223, 37, 49, 0.35), 0 24px 60px -15px rgba(223, 37, 49, 0.35)',
-        card: '0 18px 50px -20px rgba(0, 0, 0, 0.35)',
+        soft: '0 12px 32px -12px rgba(74, 44, 32, 0.28)',
+        card: '0 16px 40px -24px rgba(45, 28, 21, 0.22)',
+        warm: '0 22px 55px -20px rgba(74, 44, 32, 0.25)',
       },
       borderRadius: {
         '4xl': '2rem',
-      },
-      keyframes: {
-        'fade-up': {
-          '0%': { opacity: '0', transform: 'translateY(16px)' },
-          '100%': { opacity: '1', transform: 'translateY(0)' },
-        },
-      },
-      animation: {
-        'fade-up': 'fade-up 0.7s ease-out both',
       },
     },
   },

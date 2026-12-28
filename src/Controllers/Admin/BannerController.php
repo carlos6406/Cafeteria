@@ -15,12 +15,10 @@ final class BannerController
         Auth::require();
         Database::ensureSchema();
         $banners = Database::all('SELECT * FROM banners ORDER BY kind ASC, sort ASC, id ASC');
-        $benefits = Database::all('SELECT * FROM benefits ORDER BY sort ASC, id ASC');
 
         view('admin/banners/index', [
-            'pageTitle' => 'Banners',
+            'pageTitle' => 'Banners y contenido visual',
             'banners' => $banners,
-            'benefits' => $benefits,
         ], 'admin');
     }
 
@@ -41,26 +39,21 @@ final class BannerController
         Database::ensureSchema();
 
         $kind = $this->kind($_POST['kind'] ?? 'hero');
-        $bg = null;
-        $video = null;
-
         try {
-            $bgSubdir = $kind === 'cafe' ? 'cafe' : 'hero';
-            $bg = Upload::store('bg_image', $bgSubdir, 'image');
-            if ($kind === 'cafe') {
-                $video = Upload::store('video', 'cafe', 'video');
-            }
+            $bg = Upload::store('bg_image', 'banners', 'image');
+            $video = Upload::store('video', 'banners', 'video');
         } catch (\RuntimeException $e) {
             flash('error', $e->getMessage());
             redirect('/admin/banners/create');
         }
 
         Database::execute(
-            'INSERT INTO banners (kind, title, description, bg_image, video, button1_title, button1_url, button2_title, button2_url, active, sort)
-             VALUES (:kind, :title, :description, :bg, :video, :b1t, :b1u, :b2t, :b2u, :active, :sort)',
+            'INSERT INTO banners (kind, title, subtitle, description, bg_image, video, button1_title, button1_url, button2_title, button2_url, active, sort)
+             VALUES (:kind, :title, :subtitle, :description, :bg, :video, :b1t, :b1u, :b2t, :b2u, :active, :sort)',
             [
                 'kind' => $kind,
                 'title' => trim((string) ($_POST['title'] ?? '')),
+                'subtitle' => trim((string) ($_POST['subtitle'] ?? '')),
                 'description' => trim((string) ($_POST['description'] ?? '')),
                 'bg' => $bg,
                 'video' => $video,
@@ -80,6 +73,7 @@ final class BannerController
     public function edit(string $id): void
     {
         Auth::require();
+        Database::ensureSchema();
         $banner = Database::first('SELECT * FROM banners WHERE id = :id', ['id' => (int) $id]);
         if ($banner === null) {
             flash('error', 'Banner no encontrado.');
@@ -106,22 +100,17 @@ final class BannerController
         }
 
         $kind = $this->kind($_POST['kind'] ?? $banner['kind']);
-        $bgSubdir = $kind === 'cafe' ? 'cafe' : 'hero';
 
         try {
-            $newBg = Upload::store('bg_image', $bgSubdir, 'image');
+            $newBg = Upload::store('bg_image', 'banners', 'image');
             $bg = $newBg ?? $banner['bg_image'];
             if (!empty($_POST['remove_bg_image']) && $newBg === null) {
                 $bg = null;
             }
 
-            if ($kind === 'cafe') {
-                $newVideo = Upload::store('video', 'cafe', 'video');
-                $video = $newVideo ?? $banner['video'];
-                if (!empty($_POST['remove_video']) && $newVideo === null) {
-                    $video = null;
-                }
-            } else {
+            $newVideo = Upload::store('video', 'banners', 'video');
+            $video = $newVideo ?? $banner['video'];
+            if (!empty($_POST['remove_video']) && $newVideo === null) {
                 $video = null;
             }
         } catch (\RuntimeException $e) {
@@ -130,19 +119,20 @@ final class BannerController
         }
 
         if ($bg !== $banner['bg_image'] && $banner['bg_image']) {
-            Upload::delete($banner['bg_image']);
+            Upload::delete((string) $banner['bg_image']);
         }
         if ($video !== $banner['video'] && $banner['video']) {
-            Upload::delete($banner['video']);
+            Upload::delete((string) $banner['video']);
         }
 
         Database::execute(
-            'UPDATE banners SET kind = :kind, title = :title, description = :description, bg_image = :bg, video = :video,
+            'UPDATE banners SET kind = :kind, title = :title, subtitle = :subtitle, description = :description, bg_image = :bg, video = :video,
              button1_title = :b1t, button1_url = :b1u, button2_title = :b2t, button2_url = :b2u, active = :active, sort = :sort
              WHERE id = :id',
             [
                 'kind' => $kind,
                 'title' => trim((string) ($_POST['title'] ?? '')),
+                'subtitle' => trim((string) ($_POST['subtitle'] ?? '')),
                 'description' => trim((string) ($_POST['description'] ?? '')),
                 'bg' => $bg,
                 'video' => $video,
@@ -157,6 +147,19 @@ final class BannerController
         );
 
         flash('success', 'Banner actualizado correctamente.');
+        redirect('/admin/banners');
+    }
+
+    public function toggle(string $id): void
+    {
+        Auth::require();
+        csrf_verify();
+        $banner = Database::first('SELECT active FROM banners WHERE id = :id', ['id' => (int) $id]);
+        if ($banner !== null) {
+            $next = (int) $banner['active'] === 1 ? 0 : 1;
+            Database::execute('UPDATE banners SET active = :active WHERE id = :id', ['active' => $next, 'id' => (int) $id]);
+            flash('success', $next ? 'Banner activado.' : 'Banner desactivado.');
+        }
         redirect('/admin/banners');
     }
 
@@ -178,6 +181,6 @@ final class BannerController
 
     private function kind(mixed $kind): string
     {
-        return in_array($kind, ['hero', 'cafe'], true) ? (string) $kind : 'hero';
+        return in_array($kind, ['hero', 'about', 'promo'], true) ? (string) $kind : 'hero';
     }
 }

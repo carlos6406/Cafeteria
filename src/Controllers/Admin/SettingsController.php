@@ -13,50 +13,31 @@ final class SettingsController
     private const KEYS = [
         'brand_name',
         'site_tagline',
-        'purpose_badge',
-        'purpose_title',
-        'purpose_subtitle',
-        'purpose_quote',
-        'purpose_text',
-        'benefits_badge',
-        'benefits_title',
-        'benefits_subtitle',
-        'courses_badge',
-        'courses_title',
-        'courses_subtitle',
-        'products_badge',
-        'products_title',
-        'products_subtitle',
-        'cta_title',
-        'cta_subtitle',
-        'cta_button_text',
-        'footer_about',
-        'footer_extra',
-        'contact_email',
-        'contact_phone',
+        'site_description',
         'contact_address',
+        'contact_phone',
         'whatsapp_number',
-        'tiktok_url',
-        'facebook_url',
+        'contact_email',
         'instagram_url',
-        'cafe_whatsapp_message',
-        'sec_hero_order',
-        'sec_purpose_order',
-        'sec_cafe_order',
-        'sec_benefits_order',
-        'sec_courses_order',
-        'sec_products_order',
-        'sec_cta_order',
-    ];
-
-    private const SECTION_TOGGLES = [
-        'sec_hero_active',
-        'sec_purpose_active',
-        'sec_cafe_active',
-        'sec_benefits_active',
-        'sec_courses_active',
-        'sec_products_active',
-        'sec_cta_active',
+        'facebook_url',
+        'tiktok_url',
+        'footer_about',
+        'footer_note',
+        'currency_symbol',
+        'currency_code',
+        'color_primary',
+        'color_accent',
+        'color_bg',
+        'color_surface',
+        'color_ink',
+        'map_embed_url',
+        'about_badge',
+        'about_title',
+        'about_story',
+        'about_philosophy',
+        'about_atmosphere',
+        'reservation_notice',
+        'whatsapp_greeting',
     ];
 
     public function index(): void
@@ -69,12 +50,10 @@ final class SettingsController
             $settings[$row['key']] = (string) $row['value'];
         }
 
-        $benefits = Database::all('SELECT * FROM benefits ORDER BY sort ASC, id ASC');
-
         view('admin/settings/index', [
-            'pageTitle' => 'Ajustes y Secciones',
+            'pageTitle' => 'Configuración del sitio',
             'settings' => $settings,
-            'benefits' => $benefits,
+            'paymentMethods' => enabled_payment_methods(false),
         ], 'admin');
     }
 
@@ -86,55 +65,48 @@ final class SettingsController
 
         foreach (self::KEYS as $key) {
             if (array_key_exists($key, $_POST)) {
-                $this->saveSetting($key, trim((string) $_POST[$key]));
+                $val = trim((string) $_POST[$key]);
+                if (str_starts_with($key, 'color_') && $val !== '' && preg_match('/^#[0-9a-fA-F]{6}$/', $val) !== 1) {
+                    continue;
+                }
+                $this->saveSetting($key, $val);
             }
         }
 
-        foreach (self::SECTION_TOGGLES as $toggleKey) {
-            $this->saveSetting($toggleKey, isset($_POST[$toggleKey]) ? '1' : '0');
-        }
-
-        if (isset($_POST['purpose_cards']) && is_array($_POST['purpose_cards'])) {
-            $cards = [];
-            foreach ($_POST['purpose_cards'] as $row) {
+        // Métodos de pago configurables.
+        if (isset($_POST['payment_methods']) && is_array($_POST['payment_methods'])) {
+            $methods = [];
+            foreach ($_POST['payment_methods'] as $row) {
                 if (!is_array($row)) {
                     continue;
                 }
-                $text = trim((string) ($row['text'] ?? ''));
-                if ($text === '') {
+                $label = trim((string) ($row['label'] ?? ''));
+                $key = slugify(trim((string) ($row['key'] ?? $label)));
+                if ($label === '' || $key === '') {
                     continue;
                 }
-                $cards[] = [
-                    'text' => $text,
-                    'sort' => (int) ($row['sort'] ?? count($cards) + 1),
-                    'active' => isset($row['active']) ? 1 : 0,
+                $methods[] = [
+                    'key' => $key,
+                    'label' => $label,
+                    'instructions' => trim((string) ($row['instructions'] ?? '')),
+                    'enabled' => isset($row['enabled']),
                 ];
             }
-            usort($cards, static fn (array $a, array $b): int => $a['sort'] <=> $b['sort']);
-            $this->saveSetting(
-                'purpose_cards',
-                json_encode($cards, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]'
-            );
-            $activeTexts = array_map(
-                static fn (array $c): string => $c['text'],
-                array_filter($cards, static fn (array $c): bool => $c['active'] === 1)
-            );
-            if (!empty($activeTexts)) {
-                $this->saveSetting('purpose_text', implode("\n", $activeTexts));
+            if (!empty($methods)) {
+                $this->saveSetting('payment_methods_json', json_encode($methods, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]');
             }
         }
 
+        // Subida de imágenes (logo, QR, imagen de Nosotros).
         $imageFields = [
-            'qr_image' => 'settings',
             'brand_logo' => 'settings',
-            'purpose_image' => 'sections',
+            'qr_image' => 'settings',
+            'about_image' => 'sections',
         ];
-
         try {
             foreach ($imageFields as $field => $subdir) {
                 $uploaded = Upload::store($field, $subdir, 'image');
                 $previous = setting($field);
-
                 if ($uploaded !== null) {
                     if ($previous) {
                         Upload::delete($previous);
@@ -150,105 +122,7 @@ final class SettingsController
             redirect('/admin/settings');
         }
 
-        flash('success', 'Ajustes guardados correctamente.');
-        redirect('/admin/settings');
-    }
-
-    public function storeBenefit(): void
-    {
-        Auth::require();
-        csrf_verify();
-        Database::ensureSchema();
-
-        $title = trim((string) ($_POST['title'] ?? ''));
-        if ($title === '') {
-            flash('error', 'El título del área de oportunidad es obligatorio.');
-            redirect('/admin/settings');
-        }
-
-        $image = null;
-        try {
-            $image = Upload::store('image', 'benefits', 'image');
-        } catch (\RuntimeException $e) {
-            flash('error', $e->getMessage());
-            redirect('/admin/settings');
-        }
-
-        $maxSort = (int) Database::connection()->query('SELECT COALESCE(MAX(sort), -1) + 1 FROM benefits')->fetchColumn();
-
-        Database::execute(
-            'INSERT INTO benefits (icon, title, "text", image, link, active, sort) VALUES (:icon, :title, :text, :image, :link, :active, :sort)',
-            [
-                'icon' => trim((string) ($_POST['icon'] ?? 'sparkles')),
-                'title' => $title,
-                'text' => trim((string) ($_POST['text'] ?? '')),
-                'image' => $image,
-                'link' => trim((string) ($_POST['link'] ?? '')),
-                'active' => isset($_POST['active']) ? 1 : 0,
-                'sort' => (int) ($_POST['sort'] ?? $maxSort),
-            ]
-        );
-
-        flash('success', 'Área de oportunidad agregada.');
-        redirect('/admin/settings');
-    }
-
-    public function updateBenefit(string $id): void
-    {
-        Auth::require();
-        csrf_verify();
-        Database::ensureSchema();
-
-        $benefit = Database::first('SELECT * FROM benefits WHERE id = :id', ['id' => (int) $id]);
-        if ($benefit === null) {
-            flash('error', 'Registro no encontrado.');
-            redirect('/admin/settings');
-        }
-
-        $image = $benefit['image'] ?? null;
-        try {
-            $newImage = Upload::store('image', 'benefits', 'image');
-            if ($newImage !== null) {
-                if ($image) {
-                    Upload::delete($image);
-                }
-                $image = $newImage;
-            }
-        } catch (\RuntimeException $e) {
-            flash('error', $e->getMessage());
-            redirect('/admin/settings');
-        }
-
-        Database::execute(
-            'UPDATE benefits SET icon = :icon, title = :title, "text" = :text, image = :image, link = :link, active = :active, sort = :sort WHERE id = :id',
-            [
-                'icon' => trim((string) ($_POST['icon'] ?? 'sparkles')),
-                'title' => trim((string) ($_POST['title'] ?? '')),
-                'text' => trim((string) ($_POST['text'] ?? '')),
-                'image' => $image,
-                'link' => trim((string) ($_POST['link'] ?? '')),
-                'active' => isset($_POST['active']) ? 1 : 0,
-                'sort' => (int) ($_POST['sort'] ?? 0),
-                'id' => (int) $id,
-            ]
-        );
-
-        flash('success', 'Área de oportunidad actualizada.');
-        redirect('/admin/settings');
-    }
-
-    public function destroyBenefit(string $id): void
-    {
-        Auth::require();
-        csrf_verify();
-
-        $benefit = Database::first('SELECT * FROM benefits WHERE id = :id', ['id' => (int) $id]);
-        if ($benefit !== null && !empty($benefit['image'])) {
-            Upload::delete($benefit['image']);
-        }
-
-        Database::execute('DELETE FROM benefits WHERE id = :id', ['id' => (int) $id]);
-        flash('success', 'Área de oportunidad eliminada.');
+        flash('success', 'Configuración guardada correctamente.');
         redirect('/admin/settings');
     }
 

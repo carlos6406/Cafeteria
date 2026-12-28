@@ -19,8 +19,7 @@ if (is_file($envFile)) {
         if ($key === '') {
             continue;
         }
-        // Quita comillas opcionales.
-        if (strlen($value) >= 2 && ($value[0] === '"' || $value[0] === "'")) {
+        if (strlen($value) >= 2 && (($value[0] === '"' && $value[-1] === '"') || ($value[0] === "'" && $value[-1] === "'"))) {
             $value = substr($value, 1, -1);
         }
         if (getenv($key) === false) {
@@ -30,25 +29,34 @@ if (is_file($envFile)) {
     }
 }
 
+$rawDbPath = trim((string) (getenv('DB_PATH') ?: ''));
+if ($rawDbPath === '') {
+    $dbPath = dirname(__DIR__) . '/database/db_cafeteria.sqlite';
+} elseif (preg_match('/^([a-zA-Z]:[\\\\\/]|\/)/', $rawDbPath) === 1) {
+    $dbPath = $rawDbPath;
+} else {
+    $dbPath = dirname(__DIR__) . '/' . ltrim($rawDbPath, '/\\');
+}
+
 return [
     'app' => [
-        'name'    => getenv('APP_NAME') ?: 'Yeny Yucra',
-        'env'     => getenv('APP_ENV') ?: 'local',
-        'debug'   => (bool) (getenv('APP_DEBUG') ?: true),
-        'url'     => rtrim((string) (getenv('APP_URL') ?: 'http://localhost:8000'), '/'),
+        'name'     => getenv('APP_NAME') ?: 'Cafetería Aroma',
+        'env'      => getenv('APP_ENV') ?: 'local',
+        'debug'    => filter_var(getenv('APP_DEBUG') ?: 'true', FILTER_VALIDATE_BOOL),
+        'url'      => rtrim((string) (getenv('APP_URL') ?: 'http://localhost:8000'), '/'),
         'timezone' => getenv('APP_TIMEZONE') ?: 'America/Lima',
     ],
     'database' => [
-        'path' => getenv('DB_PATH') ?: dirname(__DIR__) . '/database/db.sqlite',
+        'path' => $dbPath,
     ],
     'auth' => [
         'user' => getenv('ADMIN_USER') ?: 'admin',
-        'pass' => getenv('ADMIN_PASS') ?: 'yeny2026',
+        'pass' => getenv('ADMIN_PASS') ?: 'aroma2026',
     ],
     'uploads' => [
-        'dir'      => dirname(__DIR__) . '/public/assets/uploads',
-        'url_base' => '/assets/uploads',
-        'max_size' => 12 * 1024 * 1024, // 12 MB
+        'dir'       => dirname(__DIR__) . '/public/assets/uploads',
+        'url_base'  => '/assets/uploads',
+        'max_size'  => 12 * 1024 * 1024, // 12 MB
         'image_ext' => ['jpg', 'jpeg', 'png', 'webp', 'gif'],
         'video_ext' => ['mp4', 'webm', 'mov'],
     ],

@@ -1,6 +1,8 @@
 <?php
 /** @var string $templatePath */
-$appName = config('app.name');
+$appName = setting('brand_name', config('app.name'));
+$colorPrimary = safe_color(setting('color_primary', '#4a2c20'), '#4a2c20');
+$colorAccent = safe_color(setting('color_accent', '#b07142'), '#b07142');
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -10,10 +12,16 @@ $appName = config('app.name');
     <title><?= e($pageTitle ?? ('Ingresar — ' . $appName)) ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= asset('assets/css/app.css') ?>">
+    <style>
+        :root {
+            --color-primary: <?= e($colorPrimary) ?>;
+            --color-accent: <?= e($colorAccent) ?>;
+        }
+    </style>
 </head>
-<body class="min-h-screen bg-black text-white">
+<body class="min-h-screen bg-espresso-950 text-cream">
     <?php require $templatePath; ?>
 </body>
 </html>

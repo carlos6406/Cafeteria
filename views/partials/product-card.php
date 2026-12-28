@@ -2,70 +2,80 @@
 /** @var array $product */
 $p = $product;
 $id = (int) $p['id'];
-$inStock = !isset($p['in_stock']) || (int) $p['in_stock'] === 1;
-$priceNum = isset($p['price']) && (float) $p['price'] > 0 ? (float) $p['price'] : null;
-$priceLabel = money($priceNum) ?: 'Consultar';
-$imgUrl = !empty($p['image']) ? upload_path($p['image']) : '';
-$detailUrl = url('/tienda/' . $id);
-$category = trim((string) ($p['category'] ?? ''));
+$stockQty = isset($p['stock_qty']) && $p['stock_qty'] !== null ? (int) $p['stock_qty'] : null;
+$inStock = ((int) ($p['in_stock'] ?? 1) === 1) && ($stockQty === null || $stockQty > 0);
+$priceNum = (float) ($p['price'] ?? 0);
+$imgUrl = !empty($p['image']) ? upload_path((string) $p['image']) : '';
+$detailUrl = url('/menu/' . $id);
+$categoryName = trim((string) ($p['category_name'] ?? ''));
+$featured = (int) ($p['featured'] ?? 0) === 1;
 
 $cartPayload = json_encode([
     'id' => $id,
-    'title' => (string) $p['title'],
+    'name' => (string) $p['name'],
     'price' => $priceNum,
     'image' => $imgUrl,
     'url' => $detailUrl,
+    'stock_qty' => $stockQty,
 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 ?>
-<article class="card-course group h-full">
-    <a href="<?= e($detailUrl) ?>" class="relative block aspect-square w-full overflow-hidden bg-neutral-100 dark:bg-neutral-900">
+<article class="card-hover group flex h-full flex-col overflow-hidden">
+    <a href="<?= e($detailUrl) ?>" class="relative block aspect-square w-full overflow-hidden bg-latte">
         <?php if ($imgUrl !== ''): ?>
-            <img src="<?= e($imgUrl) ?>" alt="<?= e($p['title']) ?>" loading="lazy" class="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105">
+            <img src="<?= e($imgUrl) ?>" alt="<?= e($p['name']) ?>" loading="lazy" class="h-full w-full object-cover transition duration-500 group-hover:scale-105 <?= $inStock ? '' : 'grayscale opacity-70' ?>">
         <?php else: ?>
-            <div class="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-neutral-900 via-brand-900 to-black p-6 text-center text-white/80">
-                <span class="font-display text-xs font-bold uppercase tracking-[0.2em] text-crimson"><?= e($category !== '' ? $category : 'Yeny Yucra') ?></span>
-                <span class="font-display text-sm font-semibold leading-snug text-white/90 line-clamp-2"><?= e($p['title']) ?></span>
+            <div class="flex h-full w-full flex-col items-center justify-center gap-2 bg-espresso-100 p-6 text-center text-espresso-500">
+                <?= icon('coffee', 'h-10 w-10') ?>
+                <span class="text-xs font-medium"><?= e($p['name']) ?></span>
             </div>
         <?php endif; ?>
 
-        <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100"></div>
-
-        <?php if (!$inStock): ?>
-            <span class="absolute left-3 top-3 rounded-full bg-black/85 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">
-                Agotado
-            </span>
-        <?php endif; ?>
+        <div class="absolute left-3 top-3 flex flex-wrap gap-1.5">
+            <?php if (!$inStock): ?>
+                <span class="rounded-full bg-espresso-950/90 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white">Agotado</span>
+            <?php elseif ($featured): ?>
+                <span class="rounded-full bg-caramel-600/95 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white">Destacado</span>
+            <?php endif; ?>
+        </div>
     </a>
 
-    <div class="flex flex-1 flex-col p-4 sm:p-5">
-        <?php if ($category !== ''): ?>
-            <p class="mb-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-crimson"><?= e($category) ?></p>
-        <?php endif; ?>
+    <div class="flex flex-1 flex-col p-5">
+        <div class="flex items-center justify-between gap-2">
+            <?php if ($categoryName !== ''): ?>
+                <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-caramel-600"><?= e($categoryName) ?></span>
+            <?php endif; ?>
+            <?php if (!empty($p['prep_time_minutes'])): ?>
+                <span class="inline-flex items-center gap-1 text-[11px] text-espresso-500">
+                    <?= icon('clock', 'h-3 w-3') ?><?= (int) $p['prep_time_minutes'] ?> min
+                </span>
+            <?php endif; ?>
+        </div>
 
-        <a href="<?= e($detailUrl) ?>" class="line-clamp-2 font-display text-base font-bold leading-snug text-neutral-900 transition-colors duration-300 group-hover:text-crimson dark:text-white sm:text-lg">
-            <?= e($p['title']) ?>
+        <a href="<?= e($detailUrl) ?>" class="mt-1.5 line-clamp-2 font-display text-lg font-semibold leading-snug text-espresso-950 transition group-hover:text-caramel-700">
+            <?= e($p['name']) ?>
         </a>
 
         <?php if (!empty($p['description'])): ?>
-            <p class="mt-2 line-clamp-2 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
-                <?= e($p['description']) ?>
-            </p>
+            <p class="mt-2 line-clamp-2 text-xs leading-relaxed text-espresso-600"><?= e($p['description']) ?></p>
         <?php endif; ?>
 
         <div class="mt-auto flex items-center justify-between gap-2 pt-4">
-            <span class="text-sm font-extrabold text-crimson sm:text-base"><?= e($priceLabel) ?></span>
-
+            <div class="min-w-0">
+                <p class="text-lg font-bold text-espresso-950 whitespace-nowrap"><?= e(money($priceNum, true)) ?></p>
+                <p class="text-[11px] font-medium <?= $inStock ? 'text-sage' : 'text-red-700' ?>">
+                    <?= $inStock ? ($stockQty !== null && $stockQty <= 5 ? "Últimas $stockQty unid." : 'Disponible') : 'Agotado' ?>
+                </p>
+            </div>
             <button
                 type="button"
                 data-add-to-cart
                 data-product="<?= e($cartPayload ?: '{}') ?>"
-                aria-label="Agregar <?= e($p['title']) ?> al carrito"
-                title="<?= $inStock ? 'Agregar al carrito' : 'Producto agotado' ?>"
+                aria-label="Agregar <?= e($p['name']) ?> al carrito"
                 <?= $inStock ? '' : 'disabled' ?>
-                class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all duration-300 <?= $inStock ? 'bg-crimson text-white shadow-soft hover:scale-105 hover:bg-brand-600 active:scale-95' : 'cursor-not-allowed bg-neutral-200 text-neutral-400 dark:bg-neutral-800 dark:text-neutral-600' ?>"
+                class="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-all duration-200 <?= $inStock ? 'bg-primary text-white shadow-soft hover:-translate-y-0.5 hover:bg-caramel-600 active:scale-95' : 'cursor-not-allowed bg-sand text-espresso-400' ?>"
             >
-                <span data-add-icon><?= icon('plus', 'h-4 w-4') ?></span>
-                <span data-added-icon class="hidden"><?= icon('check', 'h-4 w-4') ?></span>
+                <span data-add-icon class="inline-flex items-center gap-1"><?= icon('plus', 'h-3.5 w-3.5') ?><span><?= $inStock ? 'Agregar' : 'Agotado' ?></span></span>
+                <span data-added-icon class="hidden inline-flex items-center gap-1"><?= icon('check', 'h-3.5 w-3.5') ?><span>Listo</span></span>
             </button>
         </div>
     </div>

@@ -9,7 +9,7 @@ use PDOException;
 use RuntimeException;
 
 /**
- * Conexión única (singleton) a SQLite mediante PDO.
+ * Conexión única (singleton) a SQLite mediante PDO con inicialización segura del esquema.
  */
 final class Database
 {
@@ -33,6 +33,7 @@ final class Database
             $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
             $pdo->exec('PRAGMA foreign_keys = ON');
             $pdo->exec('PRAGMA journal_mode = WAL');
+            $pdo->exec('PRAGMA busy_timeout = 5000');
         } catch (PDOException $e) {
             throw new RuntimeException('No se pudo abrir la base de datos: ' . $e->getMessage(), 0, $e);
         }
@@ -70,15 +71,35 @@ final class Database
     }
 
     /**
-     * Garantiza columnas recientes en la tabla products para bases SQLite ya existentes.
+     * Ejecuta una operación atómica dentro de una transacción PDO.
+     *
+     * @template T
+     * @param callable(PDO):T $callback
+     * @return T
      */
-    public static function ensureProductColumns(): void
+    public static function transaction(callable $callback): mixed
     {
-        self::ensureSchema();
+        $pdo = self::connection();
+        $started = !$pdo->inTransaction();
+        if ($started) {
+            $pdo->beginTransaction();
+        }
+        try {
+            $result = $callback($pdo);
+            if ($started) {
+                $pdo->commit();
+            }
+            return $result;
+        } catch (\Throwable $e) {
+            if ($started && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**
-     * Garantiza columnas y ajustes recientes en bases SQLite ya existentes sin perder datos.
+     * Garantiza que todas las tablas e índices del esquema de cafetería existan sin eliminar datos.
      */
     public static function ensureSchema(): void
     {
@@ -88,23 +109,51 @@ final class Database
         }
         $checked = true;
 
-        $productCols = array_column(self::all('PRAGMA table_info(products)'), 'name');
-        if (!in_array('category', $productCols, true)) {
-            self::connection()->exec("ALTER TABLE products ADD COLUMN category TEXT DEFAULT ''");
-        }
-        if (!in_array('in_stock', $productCols, true)) {
-            self::connection()->exec('ALTER TABLE products ADD COLUMN in_stock INTEGER NOT NULL DEFAULT 1');
+        $pdo = self::connection();
+        $required = [
+            'settings', 'banners', 'categories', 'products', 'product_images',
+            'customers', 'promotions', 'promotion_products', 'orders',
+            'order_items', 'order_status_history', 'reservations', 'business_hours',
+        ];
+        $existing = $pdo->query("SELECT name FROM sqlite_master WHERE type='table'")->fetchAll(PDO::FETCH_COLUMN);
+        $missing = array_diff($required, $existing);
+
+        if (!empty($missing)) {
+            $schemaFile = BASE_PATH . '/database/schema.sql';
+            if (is_file($schemaFile)) {
+                $sql = file_get_contents($schemaFile);
+                if ($sql !== false) {
+                    $pdo->exec($sql);
+                }
+            }
         }
 
-        $benefitCols = array_column(self::all('PRAGMA table_info(benefits)'), 'name');
-        if (!in_array('image', $benefitCols, true)) {
-            self::connection()->exec('ALTER TABLE benefits ADD COLUMN image TEXT');
-        }
-        if (!in_array('link', $benefitCols, true)) {
-            self::connection()->exec("ALTER TABLE benefits ADD COLUMN link TEXT DEFAULT ''");
-        }
-        if (!in_array('active', $benefitCols, true)) {
-            self::connection()->exec('ALTER TABLE benefits ADD COLUMN active INTEGER NOT NULL DEFAULT 1');
+        // Asegura horarios base si la tabla está vacía.
+        $hoursCount = (int) $pdo->query('SELECT COUNT(*) FROM business_hours')->fetchColumn();
+        if ($hoursCount === 0) {
+            $days = [
+                [1, 'Lunes', '07:30', '21:00', 0],
+                [2, 'Martes', '07:30', '21:00', 0],
+                [3, 'Miércoles', '07:30', '21:00', 0],
+                [4, 'Jueves', '07:30', '21:00', 0],
+                [5, 'Viernes', '07:30', '22:00', 0],
+                [6, 'Sábado', '08:00', '22:00', 0],
+                [7, 'Domingo', '08:30', '20:00', 0],
+            ];
+            $stmt = $pdo->prepare(
+                'INSERT OR IGNORE INTO business_hours (day_of_week, day_name, open_time, close_time, is_closed, sort)
+                 VALUES (:dow, :name, :open, :close, :closed, :sort)'
+            );
+            foreach ($days as [$dow, $name, $open, $close, $closed]) {
+                $stmt->execute([
+                    'dow' => $dow,
+                    'name' => $name,
+                    'open' => $open,
+                    'close' => $close,
+                    'closed' => $closed,
+                    'sort' => $dow,
+                ]);
+            }
         }
     }
 }

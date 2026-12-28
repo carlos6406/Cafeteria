@@ -1,120 +1,51 @@
-<?php
-$waDigits = preg_replace('/\D+/', '', setting('whatsapp_number', '51958580806')) ?? '';
-$qrPath = trim((string) setting('qr_image', ''));
-$qrUrl = $qrPath !== '' ? upload_path($qrPath) : '';
-$appName = config('app.name');
-?>
-<div
-    id="cart-drawer"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="cart-drawer-title"
-    data-cart-config
-    data-whatsapp="<?= e($waDigits) ?>"
-    data-app-name="<?= e($appName) ?>"
-    data-qr-url="<?= e($qrUrl) ?>"
-    class="fixed inset-0 z-50 hidden"
->
-    <div data-cart-backdrop class="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"></div>
+<div id="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title" data-currency="<?= e(currency_symbol()) ?>" class="fixed inset-0 z-50 hidden">
+    <div data-cart-backdrop class="fixed inset-0 bg-espresso-950/60 backdrop-blur-sm"></div>
 
-    <aside class="fixed inset-y-0 right-0 flex w-full max-w-md flex-col border-l border-black/10 bg-white text-black shadow-2xl dark:border-crimson/45 dark:bg-black dark:text-white">
-        <!-- Header -->
-        <div class="flex items-start justify-between gap-4 border-b border-black/10 px-6 py-5 dark:border-white/10">
+    <aside class="fixed inset-y-0 right-0 flex w-full max-w-md flex-col border-l border-sand bg-cream text-ink shadow-2xl">
+        <div class="flex items-center justify-between gap-4 border-b border-sand bg-white px-6 py-5">
             <div>
-                <h2 id="cart-drawer-title" class="flex items-center gap-2.5 font-display text-xl font-semibold text-crimson dark:text-white">
-                    <span class="text-crimson"><?= icon('bag', 'h-5 w-5') ?></span>
-                    <span>Mi carrito</span>
+                <h2 id="cart-drawer-title" class="flex items-center gap-2 font-display text-xl font-semibold text-espresso-900">
+                    <?= icon('bag', 'h-5 w-5 text-caramel-600') ?>
+                    <span>Tu pedido</span>
                 </h2>
-                <p class="mt-1 text-xs text-black/60 dark:text-white/60">Revisa tu pedido y envíalo por WhatsApp.</p>
+                <p class="mt-0.5 text-xs text-espresso-500">Revisa tu carrito antes de finalizar.</p>
             </div>
-            <button type="button" data-cart-close aria-label="Cerrar carrito" class="flex h-9 w-9 items-center justify-center rounded-full text-black/60 transition hover:bg-crimson/10 hover:text-crimson dark:text-white/70 dark:hover:bg-crimson/45 dark:hover:text-white">
-                <?= icon('close', 'h-4 w-4') ?>
+            <button type="button" data-cart-close aria-label="Cerrar carrito" class="flex h-9 w-9 items-center justify-center rounded-full text-espresso-500 hover:bg-latte hover:text-espresso-950">
+                <?= icon('close', 'h-5 w-5') ?>
             </button>
         </div>
 
-        <!-- Body -->
-        <div class="relative flex-1 overflow-y-auto px-6 py-5">
-            <!-- Estado vacío -->
+        <div class="flex-1 overflow-y-auto px-6 py-5">
+            <div data-cart-warnings class="hidden mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900 space-y-1"></div>
+
             <div data-cart-empty class="flex h-full flex-col items-center justify-center py-12 text-center">
-                <span class="flex h-20 w-20 items-center justify-center rounded-full bg-crimson/10 text-crimson dark:bg-crimson/45 dark:text-white">
-                    <?= icon('bag', 'h-9 w-9') ?>
+                <span class="flex h-16 w-16 items-center justify-center rounded-full bg-latte text-caramel-600">
+                    <?= icon('coffee', 'h-8 w-8') ?>
                 </span>
-                <p class="mt-5 font-display text-lg font-semibold">Tu carrito está vacío.</p>
-                <p class="mt-1 text-sm text-black/60 dark:text-white/60">Agrega productos de la tienda para armar tu pedido.</p>
-                <a href="<?= url('/tienda') ?>" data-cart-close class="btn-primary mt-6">
-                    Ver productos <?= icon('arrow-right', 'h-4 w-4') ?>
-                </a>
+                <p class="mt-4 font-display text-lg font-semibold text-espresso-900">Tu carrito está vacío</p>
+                <p class="mt-1 max-w-xs text-sm text-espresso-500">Explora nuestro menú de cafés, desayunos y pastelería.</p>
+                <a href="<?= url('/menu') ?>" data-cart-close class="btn-primary mt-6">Ver menú <?= icon('arrow-right', 'h-4 w-4') ?></a>
             </div>
 
-            <!-- Lista de productos -->
-            <div data-cart-items class="hidden space-y-4"></div>
-
-            <!-- Overlay de confirmación -->
-            <div data-cart-success role="status" class="hidden absolute inset-0 z-10 flex flex-col items-center justify-center bg-white/95 p-8 text-center backdrop-blur-sm dark:bg-black/95">
-                <span class="flex h-20 w-20 items-center justify-center rounded-full bg-crimson text-white shadow-soft">
-                    <?= icon('check', 'h-10 w-10') ?>
-                </span>
-                <h3 class="mt-6 font-display text-2xl font-semibold">¡Pedido listo!</h3>
-                <p class="mt-2 max-w-xs text-sm leading-relaxed text-black/70 dark:text-white/75">
-                    Te abrimos WhatsApp con tu pedido. Solo falta tocar <strong>Enviar</strong>.
-                </p>
-                <div class="mt-8 flex w-full flex-col gap-3">
-                    <button type="button" data-cart-continue class="btn-outline w-full">Seguir comprando</button>
-                    <button type="button" data-cart-sent-clear class="btn-primary w-full">Ya lo envié, vaciar carrito</button>
-                </div>
-            </div>
+            <div data-cart-items class="hidden space-y-3"></div>
         </div>
 
-        <!-- Footer / Checkout -->
-        <div data-cart-footer class="hidden border-t border-black/10 bg-white px-6 py-5 dark:border-white/10 dark:bg-black">
-            <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-black/65 dark:text-white/70">Total</span>
-                <span data-cart-total class="font-display text-2xl font-bold text-crimson">S/ 0.00</span>
+        <div data-cart-footer class="hidden border-t border-sand bg-white px-6 py-5">
+            <div class="space-y-1.5 text-sm">
+                <div class="flex items-center justify-between text-espresso-600">
+                    <span>Subtotal</span>
+                    <span data-cart-subtotal class="font-medium"><?= e(currency_symbol()) ?> 0,00</span>
+                </div>
+                <div class="flex items-center justify-between border-t border-sand pt-2">
+                    <span class="font-semibold text-espresso-900">Total estimado</span>
+                    <span data-cart-total class="font-display text-2xl font-bold text-espresso-950"><?= e(currency_symbol()) ?> 0,00</span>
+                </div>
             </div>
-
-            <div class="mt-4">
-                <input
-                    type="text"
-                    id="cart-customer-name"
-                    maxlength="80"
-                    placeholder="Tu nombre (opcional)"
-                    class="w-full rounded-full border border-crimson/25 bg-white px-5 py-3 text-sm text-black outline-none transition placeholder:text-black/45 focus:border-crimson focus:ring-2 focus:ring-crimson/45 dark:border-white/20 dark:bg-white/[0.04] dark:text-white dark:placeholder:text-white/45"
-                >
-            </div>
-
-            <div class="mt-4 space-y-2.5">
-                <button
-                    type="button"
-                    data-cart-checkout
-                    class="btn w-full bg-[#25d366] text-white shadow-sm hover:bg-[#20bd5a]"
-                >
-                    <?= icon('whatsapp', 'h-5 w-5') ?>
-                    <span>Realizar pedido</span>
-                </button>
-
-                <button
-                    type="button"
-                    data-cart-checkout-qr
-                    class="btn w-full bg-crimson text-white shadow-soft hover:bg-crimson/85"
-                >
-                    <?= icon('qr', 'h-5 w-5') ?>
-                    <span>Realizar pedido y descargar QR de pago</span>
-                </button>
-
-                <button
-                    type="button"
-                    data-cart-download-qr
-                    class="btn w-full border-2 border-crimson bg-transparent text-crimson hover:bg-crimson hover:text-white dark:text-white"
-                >
-                    <?= icon('qr', 'h-5 w-5') ?>
-                    <span>Descargar QR de pago</span>
-                </button>
-
-                <p data-cart-qr-notice class="hidden text-center text-xs font-medium text-crimson">
-                    Sube tu código QR de pago en Panel Admin → Ajustes para habilitar la descarga.
-                </p>
-
-                <button type="button" data-cart-clear class="block w-full pt-1 text-center text-xs font-medium text-black/60 underline transition hover:text-crimson dark:text-white/60 dark:hover:text-crimson">
+            <div class="mt-4 space-y-2">
+                <a href="<?= url('/checkout') ?>" data-cart-checkout-link class="btn-primary w-full">
+                    Finalizar pedido <?= icon('arrow-right', 'h-4 w-4') ?>
+                </a>
+                <button type="button" data-cart-clear class="block w-full pt-1 text-center text-xs font-medium text-espresso-500 underline hover:text-red-700">
                     Vaciar carrito
                 </button>
             </div>

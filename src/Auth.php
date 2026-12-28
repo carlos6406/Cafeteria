@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App;
 
 /**
- * Autenticación simple del panel administrativo (credenciales en .env).
+ * Autenticación administrativa basada en sesión segura (credenciales en .env).
  */
 final class Auth
 {
@@ -23,6 +23,7 @@ final class Auth
             session_regenerate_id(true);
             $_SESSION['admin_authenticated'] = true;
             $_SESSION['admin_user'] = $user;
+            $_SESSION['admin_login_at'] = time();
             return true;
         }
 
@@ -36,13 +37,14 @@ final class Auth
 
     public static function logout(): void
     {
-        unset($_SESSION['admin_authenticated'], $_SESSION['admin_user']);
+        unset($_SESSION['admin_authenticated'], $_SESSION['admin_user'], $_SESSION['admin_login_at']);
         session_regenerate_id(true);
     }
 
     public static function require(): void
     {
         if (!self::check()) {
+            flash('error', 'Inicia sesión para acceder al panel administrativo.');
             redirect('/admin/login');
         }
     }

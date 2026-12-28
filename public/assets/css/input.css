@@ -2,18 +2,29 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --color-primary: #4a2c20;
+  --color-accent: #b07142;
+  --color-bg: #faf6f1;
+  --color-surface: #ffffff;
+  --color-ink: #241812;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
   }
   body {
-    @apply bg-white font-sans text-neutral-900 antialiased transition-colors duration-300 dark:bg-black dark:text-white;
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+    @apply font-sans antialiased;
   }
   h1, h2, h3, h4 {
     @apply font-display tracking-tight;
   }
   ::selection {
-    @apply bg-crimson text-white;
+    background-color: var(--color-accent);
+    color: #fff;
   }
 }
 
@@ -22,166 +33,153 @@
     @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
   }
 
-  /* Botones interactivos con estados normal, hover, active, focus y loading */
   .btn {
-    @apply relative inline-flex items-center justify-center gap-2.5 overflow-hidden rounded-full px-6 py-3.5 text-sm font-semibold whitespace-nowrap transition-all duration-300 ease-out active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:pointer-events-none disabled:opacity-60 dark:focus-visible:ring-offset-black;
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 py-3 text-sm font-semibold transition-all duration-200 ease-out active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-caramel-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-55;
   }
-  .btn svg {
-    @apply transition-transform duration-300 ease-out;
-  }
-  .btn:hover svg[data-btn-arrow] {
-    @apply translate-x-1;
-  }
-  .btn.is-loading {
-    @apply pointer-events-none opacity-80;
-  }
-  .btn.is-loading::after {
-    content: "";
-    @apply ml-1 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent;
-  }
-
   .btn-primary {
-    @apply btn bg-crimson text-white shadow-soft hover:-translate-y-0.5 hover:bg-brand-600 hover:shadow-glow active:translate-y-0;
+    background-color: var(--color-primary);
+    @apply btn text-white shadow-soft hover:-translate-y-0.5 hover:opacity-95;
   }
-  .btn-gold {
-    @apply btn-primary;
+  .btn-accent {
+    background-color: var(--color-accent);
+    @apply btn text-white shadow-soft hover:-translate-y-0.5 hover:opacity-95;
   }
   .btn-outline {
-    @apply btn border border-neutral-300 bg-transparent text-neutral-900 hover:-translate-y-0.5 hover:border-crimson hover:bg-crimson hover:text-white hover:shadow-soft dark:border-white/25 dark:text-white dark:hover:border-crimson dark:hover:bg-crimson;
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+    @apply btn border bg-transparent hover:-translate-y-0.5 hover:bg-espresso-800 hover:text-white;
   }
-  .btn-ghost-dark {
-    @apply btn border border-white/30 bg-white/10 text-white backdrop-blur-md hover:-translate-y-0.5 hover:border-crimson hover:bg-crimson hover:shadow-soft;
+  .btn-soft {
+    @apply btn border border-sand bg-white text-espresso-900 hover:border-caramel-400 hover:bg-latte;
+  }
+  .btn-ghost-light {
+    @apply btn border border-white/40 bg-white/10 text-white backdrop-blur-sm hover:border-white hover:bg-white hover:text-espresso-900;
   }
   .btn-light {
-    @apply btn bg-white text-black shadow-card hover:-translate-y-0.5 hover:bg-neutral-100 hover:shadow-glow;
-  }
-
-  .admin-shell .btn-outline {
-    @apply border-black/20 text-black hover:border-crimson hover:bg-crimson hover:text-white;
-  }
-  .admin-shell .card {
-    @apply border border-black/10 bg-white text-black;
+    @apply btn bg-white text-espresso-900 shadow-card hover:-translate-y-0.5 hover:bg-cream;
   }
 
   .badge {
-    @apply inline-flex items-center gap-2 rounded-full border border-crimson/35 bg-crimson/10 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-crimson dark:border-crimson/55 dark:bg-crimson/20 dark:text-white;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-caramel-300/70 bg-caramel-100/80 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-espresso-800;
   }
   .badge-dark {
-    @apply inline-flex items-center gap-2 rounded-full border border-crimson/60 bg-crimson/20 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-white backdrop-blur-sm;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-cream backdrop-blur-sm;
   }
 
   .card {
-    @apply rounded-3xl border border-neutral-200/90 bg-white text-neutral-900 shadow-card transition-all duration-300 dark:border-white/10 dark:bg-neutral-950 dark:text-white;
+    background-color: var(--color-surface);
+    @apply rounded-3xl border border-sand/90 shadow-card transition-all duration-300;
   }
-  .card-course {
-    @apply relative flex flex-col overflow-hidden rounded-3xl border border-neutral-200 bg-white text-neutral-900 shadow-card transition-all duration-500 ease-out hover:-translate-y-2 hover:border-crimson/60 hover:shadow-glow dark:border-white/10 dark:bg-neutral-950 dark:text-white dark:hover:border-crimson/70;
-  }
-  .card-course:hover .card-course-cta {
-    @apply border-crimson bg-crimson text-white shadow-soft;
+  .card-hover {
+    @apply card hover:-translate-y-1 hover:border-caramel-300 hover:shadow-warm;
   }
 
   .field {
-    @apply w-full rounded-2xl border border-black/15 bg-white px-4 py-3 text-sm text-black shadow-sm outline-none transition placeholder:text-black/40 focus:border-crimson focus:ring-2 focus:ring-crimson/45;
+    @apply w-full rounded-2xl border border-sand bg-white px-4 py-3 text-sm text-ink shadow-sm outline-none transition placeholder:text-espresso-400 focus:border-caramel-500 focus:ring-2 focus:ring-caramel-200;
   }
   .label {
-    @apply mb-1.5 block text-sm font-semibold text-black/80;
+    @apply mb-1.5 block text-sm font-semibold text-espresso-900;
   }
+
   .nav-link {
-    @apply relative rounded-full px-4 py-2 text-sm font-semibold text-neutral-700 transition-colors duration-200 hover:text-crimson dark:text-neutral-300 dark:hover:text-white;
+    @apply rounded-full px-3.5 py-2 text-sm font-medium text-espresso-800 transition hover:bg-latte hover:text-espresso-950;
   }
   .nav-link-active {
-    @apply border border-crimson/35 bg-crimson/10 text-crimson dark:border-crimson/60 dark:bg-crimson/25 dark:text-white;
+    @apply bg-latte font-semibold text-espresso-950;
   }
+
+  /* Panel administrativo */
   .admin-link {
-    @apply flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-white/70 transition hover:bg-crimson/45 hover:text-white;
+    @apply flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-espresso-200/85 transition hover:bg-white/10 hover:text-white;
   }
   .admin-link-active {
-    @apply bg-crimson text-white shadow-sm;
+    background-color: var(--color-accent);
+    @apply text-white shadow-sm;
+  }
+  .admin-card {
+    @apply rounded-2xl border border-sand bg-white shadow-sm;
   }
 }
 
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
-  .bg-grain {
-    background-image: radial-gradient(circle at 1px 1px, rgba(223, 37, 49, 0.2) 1px, transparent 0);
-    background-size: 24px 24px;
-  }
+/* Carruseles horizontales infinitos con desplazamiento automático continuo */
+.infinite-carousel-viewport {
+  position: relative;
+  overflow: hidden;
+  padding: 0.65rem 0 1.35rem;
+  cursor: grab;
+  touch-action: pan-y;
+  mask-image: linear-gradient(to right, transparent 0, black 2.5%, black 97.5%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, black 2.5%, black 97.5%, transparent 100%);
+}
+.infinite-carousel-viewport.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+.infinite-carousel-viewport:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 4px;
+  border-radius: 1rem;
 }
 
-/* ======================== ANIMACIONES DE ENTRADA ======================== */
+.infinite-carousel-track {
+  display: flex;
+  align-items: stretch;
+  gap: 1.25rem;
+  width: max-content;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
+.carousel-slide-cat,
+.carousel-slide-prod {
+  flex: 0 0 var(--slide-w, 270px);
+  width: var(--slide-w, 270px);
+  display: flex;
+}
+.carousel-slide-cat > *,
+.carousel-slide-prod > * {
+  width: 100%;
+}
+
+.carousel-arrow {
+  @apply flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full border border-sand bg-white/95 text-espresso-900 shadow-card backdrop-blur-sm transition-all duration-200 hover:border-caramel-400 hover:bg-primary hover:text-white hover:shadow-warm focus:outline-none focus-visible:ring-2 focus-visible:ring-caramel-500 active:scale-95;
+}
+
+/* Indicador sutil de carrusel vivo */
+@keyframes pulse-soft {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+.carousel-live-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: var(--color-accent);
+  animation: pulse-soft 2s ease-in-out infinite;
+}
+
+/* Animación sutil al agregar al carrito */
+@keyframes cart-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+.btn-added-pop {
+  animation: cart-pop 0.35s ease-out;
+  background-color: #3f624d !important;
+  color: #ffffff !important;
+}
+
+/* Animaciones sutiles */
 [data-reveal] {
   opacity: 0;
-  transform: translate3d(0, 26px, 0) scale(0.985);
-  transition:
-    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
-}
-[data-reveal="left"] {
-  transform: translate3d(-28px, 0, 0);
-}
-[data-reveal="right"] {
-  transform: translate3d(28px, 0, 0);
-}
-[data-reveal="scale"] {
-  transform: scale(0.94);
+  transform: translate3d(0, 18px, 0);
+  transition: opacity 0.6s ease-out, transform 0.6s ease-out;
 }
 [data-reveal].is-visible {
   opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
-}
-
-/* ==================== CARRUSEL HORIZONTAL CONTINUO ==================== */
-.marquee-viewport {
-  overflow: hidden;
-  position: relative;
-  mask-image: linear-gradient(to right, transparent, black 4%, black 96%, transparent);
-  -webkit-mask-image: linear-gradient(to right, transparent, black 4%, black 96%, transparent);
-}
-.marquee-track {
-  display: flex;
-  gap: 1.5rem;
-  width: max-content;
-  will-change: transform;
-}
-
-/* ==================== STORYTELLING INTERACTIVO ==================== */
-.story-card {
-  transition:
-    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.45s ease,
-    box-shadow 0.45s ease;
-}
-.story-card.is-visible {
-  opacity: 0.88;
-}
-.story-card.is-visible.is-story-past {
-  opacity: 0.62;
-}
-.story-card.is-visible.is-story-past:hover {
-  opacity: 0.94;
-}
-.story-card.is-visible.is-story-active {
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1.018);
-  border-color: rgba(223, 37, 49, 0.58);
-  box-shadow: 0 24px 60px -22px rgba(223, 37, 49, 0.34);
-}
-.story-card.is-story-active .story-card-num {
-  border-color: rgba(223, 37, 49, 0.6);
-  background-color: rgba(223, 37, 49, 0.22);
-  color: #ffffff;
-}
-[data-story-item].is-story-active .story-card-dot {
-  background-color: #df2531;
-  transform: scale(1.35);
-  box-shadow: 0 0 0 4px rgba(223, 37, 49, 0.22);
-}
-[data-story-item].is-story-past .story-card-dot {
-  background-color: #b81d27;
+  transform: translate3d(0, 0, 0);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -192,11 +190,5 @@
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;
-  }
-  .story-card.is-visible.is-story-active {
-    transform: none !important;
-  }
-  [data-parallax] {
-    transform: none !important;
   }
 }
