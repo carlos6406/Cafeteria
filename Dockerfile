@@ -10,13 +10,17 @@ RUN npm ci
 COPY . .
 RUN npm run build:css
 
-
-# Etapa 2: Ejecutar PHP con Apache
+# Etapa 2: PHP con Apache
 FROM php:8.3-apache
 
-RUN docker-php-ext-install pdo_sqlite \
-    && a2enmod rewrite
+# Instalar dependencias SQLite y extensión PHP
+RUN apt-get update && apt-get install -y \
+    libsqlite3-dev \
+    && docker-php-ext-install pdo_sqlite \
+    && a2enmod rewrite \
+    && rm -rf /var/lib/apt/lists/*
 
+# Configurar directorio público
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 
 RUN sed -ri 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' \
